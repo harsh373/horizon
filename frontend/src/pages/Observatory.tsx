@@ -107,10 +107,9 @@ export default function Observatory() {
     };
   }, [popover]);
 
+  // With no days yet, the hint line below already says how a star appears, so the count line is skipped.
   const subheading =
-    memories.length === 0
-      ? "Every day you write becomes a star."
-      : `${plural(memories.length, "memory", "memories")}, scattered across your sky.`;
+    memories.length === 0 ? null : `${plural(memories.length, "memory", "memories")}, scattered across your sky.`;
 
   const panelOpen = selectedMemory !== null && view === "sky";
 
@@ -254,7 +253,12 @@ export default function Observatory() {
         </div>
 
         <h1 className="obs-title mt-5 text-[2rem] font-semibold leading-[1.08] tracking-tight sm:text-[2.6rem]">Your universe.</h1>
-        <p className="obs-text-2 mt-1.5 max-w-[34rem] text-[14px] leading-snug sm:text-[15px]">{subheading}</p>
+        {subheading && (
+          <p className="obs-text-2 mt-1.5 max-w-[34rem] text-[14px] leading-snug sm:text-[15px]">{subheading}</p>
+        )}
+        <p className="obs-text-3 mt-1 max-w-[34rem] text-[12.5px] leading-snug">
+          Your daily journal sky — every day you write becomes a star.
+        </p>
 
         {notice && (
           <p className="pointer-events-auto obs-text-2 mt-2 text-[13px]">

@@ -1,0 +1,95 @@
+/* Calm Observatory preview on the landing page. Pure CSS/SVG, no media files. */
+.gh-preview {
+  /* Light theme: dark ink stars. Dark theme overrides below. */
+  --gh-star: #1d2433;
+  --gh-line: rgba(29, 36, 51, 0.28);
+  --gh-glow: rgba(60, 90, 200, 0.55);
+
+  position: relative;
+  /* Fades the edges into the page so it reads as frameless. */
+  -webkit-mask-image: radial-gradient(ellipse at center, #000 55%, transparent 100%);
+  mask-image: radial-gradient(ellipse at center, #000 55%, transparent 100%);
+}
+
+[data-theme="dark"] .gh-preview {
+  --gh-star: #ffffff;
+  --gh-line: rgba(255, 255, 255, 0.22);
+  --gh-glow: rgba(170, 190, 255, 0.9);
+}
+
+.gh-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Each line draws itself once, just as its next star appears. */
+.gh-line {
+  fill: none;
+  stroke: var(--gh-line);
+  stroke-width: 1;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: gh-draw 0.9s ease-out forwards;
+}
+
+/* Each star pops in once and stays. */
+.gh-star {
+  fill: var(--gh-star);
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  filter: drop-shadow(0 0 4px var(--gh-glow));
+  animation: gh-birth 0.9s ease-out forwards;
+}
+
+/* Slow, gentle twinkle on a wrapper so it never fights the pop-in above. */
+.gh-twinkle {
+  animation: gh-twinkle 5s ease-in-out infinite;
+}
+
+@keyframes gh-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes gh-birth {
+  0% {
+    opacity: 0;
+    transform: scale(0);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.6);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes gh-twinkle {
+  0%,
+  100% {
+    opacity: 0.6;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* People who ask their device for less motion get the finished constellation, standing still. */
+@media (prefers-reduced-motion: reduce) {
+  .gh-line {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  .gh-star {
+    animation: none;
+    opacity: 1;
+  }
+  .gh-twinkle {
+    animation: none;
+  }
+}

@@ -187,7 +187,7 @@ export default function MapRoom() {
     const saved = await createQuote({ ...fields, ...site, clientKey: key });
     setQuotes((prev) => (prev.some((q) => q.id === saved.id) ? prev : [...prev, saved]));
     setEditor(null);
-    showToast("Memory added to the map");
+    showToast("Quote added");
 
     userMovedRef.current = true;
     ctl.setInset(insetFor(!!selectedRef.current));
@@ -201,7 +201,7 @@ export default function MapRoom() {
     await deleteQuote(id);
     setQuotes((prev) => prev.filter((q) => q.id !== id));
     closeQuote();
-    showToast("Memory deleted");
+    showToast("Quote deleted");
   }
 
   async function copyQuote(q: Quote): Promise<boolean> {
@@ -251,7 +251,7 @@ export default function MapRoom() {
         ref={stageRef}
         tabIndex={0}
         role="group"
-        aria-label="Map of your memories. Drag to move, scroll or pinch to zoom."
+        aria-label="Your quotes, laid out on a map. Drag to move, scroll or pinch to zoom."
         {...ctl.handlers}
         onKeyDown={onStageKeyDown}
         inert={modalOpen}
@@ -265,7 +265,7 @@ export default function MapRoom() {
 
       <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-start justify-between gap-2 p-3 lg:p-4" inert={modalOpen}>
         <div className="glass-nav pointer-events-auto flex h-11 items-center gap-2 rounded-[12px] px-3.5 lg:h-9">
-          <h1 className="text-[14px] font-semibold tracking-tight text-text">The Map Room</h1>
+          <h1 className="text-[14px] font-semibold tracking-tight text-text">Quotes</h1>
           {quotes.length > 0 && <span className="text-[13px] tabular-nums text-tertiary">{quotes.length}</span>}
         </div>
 
@@ -275,8 +275,8 @@ export default function MapRoom() {
               type="button"
               onClick={rediscover}
               disabled={quotes.length === 0}
-              aria-label="Rediscover a random memory"
-              title={quotes.length === 0 ? "Add a memory first" : "Random memory"}
+              aria-label="Show a random quote"
+              title={quotes.length === 0 ? "Add a quote first" : "Random quote"}
               className="mr-ctl"
             >
               <Shuffle size={16} strokeWidth={1.75} />
@@ -288,7 +288,7 @@ export default function MapRoom() {
             className="flex h-11 items-center gap-1.5 rounded-[12px] bg-text px-3.5 text-[14px] font-medium text-bg shadow-[0_0_0_0.5px_var(--nav-edge),0_8px_20px_-8px_rgba(0,0,0,0.5)] transition-[opacity,transform] duration-150 hover:opacity-90 active:scale-[0.97] lg:h-9 lg:text-[13px]"
           >
             <Plus size={16} strokeWidth={2} />
-            Add memory
+            Add a quote
           </button>
         </div>
       </div>
@@ -315,13 +315,13 @@ export default function MapRoom() {
       {empty && !modalOpen && (
         <div className="pointer-events-none absolute inset-x-0 bottom-[calc(var(--bottom-nav-space,0px)+68px)] z-10 flex justify-center px-4 lg:bottom-10">
           <div className="glass-nav pointer-events-auto mr-fade-in flex items-center gap-4 rounded-[16px] py-2.5 pl-5 pr-2.5">
-            <p className="font-serif text-[16px] italic text-secondary">The map is quiet.</p>
+            <p className="font-serif text-[16px] italic text-secondary">No quotes yet.</p>
             <button
               type="button"
               onClick={openAdd}
               className="h-9 rounded-control bg-text px-3.5 text-[13px] font-medium text-bg transition-opacity hover:opacity-85"
             >
-              Drop your first pin
+              Add your first quote
             </button>
           </div>
         </div>
@@ -330,7 +330,7 @@ export default function MapRoom() {
       {loadState === "error" && (
         <div className="absolute inset-x-0 top-[68px] z-30 flex justify-center px-4" role="alert">
           <div className="glass-nav flex items-center gap-3 rounded-[12px] py-2 pl-4 pr-2 text-[13px]">
-            <span className="text-secondary">Couldn&apos;t load the map.</span>
+            <span className="text-secondary">Couldn&apos;t load your quotes.</span>
             <button type="button" onClick={load} className="h-8 rounded-control px-3 font-medium text-text transition-colors hover:bg-hover">
               Try again
             </button>
@@ -417,7 +417,7 @@ function Landmarks({
           data-quote-id={q.id}
           data-arrived={arrivedId === q.id}
           aria-pressed={selectedId === q.id}
-          aria-label={`Memory: ${shorten(q.text, 80)}${q.author ? `, ${q.author}` : ""}`}
+          aria-label={`Quote: ${shorten(q.text, 80)}${q.author ? `, ${q.author}` : ""}`}
           onClick={() => onOpen(q.id)}
           onFocus={() => {
             if (!controller.isComfortablyVisible(q.x, q.y)) controller.flyToWorld(q.x, q.y);

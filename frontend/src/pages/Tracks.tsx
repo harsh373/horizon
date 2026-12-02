@@ -2,7 +2,7 @@ import { ChevronRight, Plus, Target } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { createTrack, fetchTracks, formatAmount, toMonthKey } from "../api/tracks.api";
+import { fetchTracks, formatAmount, toMonthKey } from "../api/tracks.api";
 import type { TrackWithMonth } from "../api/tracks.api";
 import TrackIcon from "../components/TrackIcon";
 import { TrackStatusBadge } from "../components/TrackStatus";
@@ -26,7 +26,6 @@ export default function Tracks() {
   const navigate = useNavigate();
   const [tracks, setTracks] = useState<TrackWithMonth[]>([]);
   const [loadState, setLoadState] = useState<LoadState>("loading");
-  const [creating, setCreating] = useState(false);
 
   useEffect(() => {
     fetchTracks(currentMonthKey())
@@ -37,17 +36,6 @@ export default function Tracks() {
       .catch(() => setLoadState("error"));
   }, []);
 
-  async function handleCreate() {
-    if (creating) return;
-    setCreating(true);
-    try {
-      const track = await createTrack();
-      navigate(`/tracks/${track.id}`, { state: { editing: true } });
-    } catch {
-      setCreating(false);
-    }
-  }
-
   return (
     <div className="relative mx-auto w-full max-w-[720px] px-5 pb-24 pt-6 sm:px-8 lg:px-12 lg:pt-12">
       <div
@@ -57,11 +45,11 @@ export default function Tracks() {
 
       <div className="track-rise flex items-center justify-between gap-4">
         <h1 className="type-display">Tracks</h1>
+        {/* Opens a blank editor. Nothing is saved until the person presses Done with a name. */}
         <button
           type="button"
-          onClick={() => void handleCreate()}
-          disabled={creating}
-          className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-text px-4 text-[13px] font-medium text-bg shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_2px_8px_rgba(0,0,0,0.2)] transition-[opacity,transform] duration-150 hover:opacity-85 active:scale-95 disabled:opacity-50"
+          onClick={() => navigate("/tracks/new")}
+          className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-text px-4 text-[13px] font-medium text-bg shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_2px_8px_rgba(0,0,0,0.2)] transition-[opacity,transform] duration-150 hover:opacity-85 active:scale-95"
         >
           <Plus size={15} strokeWidth={2} />
           New track

@@ -1,4 +1,5 @@
 import type { DayKey } from "../config/dates";
+import type { EncryptedPayload } from "../crypto/vaultCrypto";
 import { api } from "./api";
 
 export type PhotoSource = "journal" | "side-quest";
@@ -11,6 +12,8 @@ export interface LibraryPhoto {
   source: PhotoSource;
   sourceHref: string;
   sourceLabel: string;
+  // Encrypted journal photos. `url` is then the encrypted thumbnail, shown through EncryptedImage.
+  sealed?: { recordId: string; payload: EncryptedPayload };
 }
 
 export async function fetchPhotoLibraryPage(

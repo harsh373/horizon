@@ -621,8 +621,8 @@ export default function Thoughts() {
 
         {showEmpty && (
           <div className="t-overlay">
-            <p className="t-title">Your sky is empty.</p>
-            <p className="t-sub">Every thought you write becomes a star.</p>
+            <p className="t-title">No standalone thoughts yet</p>
+            <p className="t-sub">Capture fleeting ideas here. Your daily journal entries live in the Observatory.</p>
             <button
               type="button"
               className="t-btn t-btn--primary mt-5"
@@ -630,7 +630,14 @@ export default function Thoughts() {
               onClick={() => void startNew()}
             >
               <Plus size={15} strokeWidth={2} aria-hidden="true" />
-              Write the first one
+              Add a thought
+            </button>
+            <button
+              type="button"
+              className="mt-3 text-[13px] text-[var(--t-text-3)] underline underline-offset-4 transition-colors duration-150 hover:text-[var(--t-text)]"
+              onClick={() => navigate("/observatory")}
+            >
+              Go to the Observatory
             </button>
           </div>
         )}
@@ -657,10 +664,11 @@ export default function Thoughts() {
             </button>
           )}
         </div>
+        <p className="-mt-1 text-[12px] text-[var(--t-text-3)]">A separate sky for fleeting, standalone thoughts.</p>
       </header>
 
       {note && (
-        <p key={note} className="t-note" role="status">
+        <p key={note} className="t-note" role="status" style={{ top: "5rem" }}>
           {note}
         </p>
       )}

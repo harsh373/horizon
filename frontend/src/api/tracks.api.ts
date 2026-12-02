@@ -49,6 +49,15 @@ export interface TrackPatch {
   status?: TrackStatus;
 }
 
+// What the editor sends when a brand-new track is finally saved. The title is required.
+export interface NewTrack {
+  title: string;
+  subtitle?: string;
+  icon?: TrackIconKey;
+  unit?: string;
+  status?: TrackStatus;
+}
+
 export interface TrackLog {
   id: string;
   trackId: string;
@@ -202,9 +211,16 @@ export async function fetchTracks(month: string): Promise<TrackWithMonth[]> {
     });
 }
 
-export async function createTrack(): Promise<Track> {
+// Called only when the person presses Done on the new-track editor, with a real name. Never on "New track" itself.
+export async function createTrack(input: NewTrack): Promise<Track> {
   const id = crypto.randomUUID();
-  const value: TrackValue = { title: "Untitled track", subtitle: "", icon: "target", unit: "", status: "active" };
+  const value: TrackValue = {
+    title: cleanText(input.title, LIMITS.title, true, "title"),
+    subtitle: cleanText(input.subtitle ?? "", LIMITS.subtitle, false, "subtitle"),
+    icon: input.icon ?? "target",
+    unit: cleanText(input.unit ?? "", LIMITS.unit, false, "unit"),
+    status: input.status ?? "active",
+  };
   const payload = await encryptRecord(TRACK_KIND, id, value);
   const { data } = await api.post<{ track: { id: string; createdAt: string; updatedAt: string } }>("/tracks", {
     recordId: id,

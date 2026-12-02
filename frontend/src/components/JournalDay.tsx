@@ -113,7 +113,8 @@ export default function JournalDay({ day }: { day: DayKey }) {
         savedJsonRef.current = json;
         setHasEntry(true);
         setDayMood(day, saved.mood);
-        setSaveState(JSON.stringify(draftRef.current) === json ? "saved" : "idle");
+        // Newer typing is still waiting to be saved, so keep saying "Saving…" instead of dropping to idle.
+        setSaveState(JSON.stringify(draftRef.current) === json ? "saved" : "saving");
       } catch {
         setSaveState("error");
       }
@@ -126,7 +127,8 @@ export default function JournalDay({ day }: { day: DayKey }) {
     const next = { ...draftRef.current, ...patch };
     draftRef.current = next;
     setDraft(next);
-    setSaveState("idle");
+    // Show "Saving…" on the very first keystroke, not after the delay.
+    setSaveState("saving");
 
     window.clearTimeout(timerRef.current);
     timerRef.current = window.setTimeout(() => void flush(), SAVE_DELAY_MS);
@@ -161,9 +163,33 @@ export default function JournalDay({ day }: { day: DayKey }) {
     };
   }, [day, setDayMood]);
 
+  // Don't wait for the delay when the tab is hidden or the page is closing or reloading.
+  // pagehide is the one iOS Safari and installed PWAs reliably fire.
+  useEffect(() => {
+    const flushNow = () => {
+      if (!loadedRef.current) return;
+      if (JSON.stringify(draftRef.current) === savedJsonRef.current) return;
+      void flush();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") flushNow();
+    };
+
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", flushNow);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", flushNow);
+    };
+  }, [flush]);
+
   useEffect(() => {
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
-      if (JSON.stringify(draftRef.current) !== savedJsonRef.current) event.preventDefault();
+      if (JSON.stringify(draftRef.current) !== savedJsonRef.current) {
+        event.preventDefault();
+        // Safari only shows the prompt when this is set too.
+        event.returnValue = "";
+      }
     };
     window.addEventListener("beforeunload", onBeforeUnload);
     return () => window.removeEventListener("beforeunload", onBeforeUnload);

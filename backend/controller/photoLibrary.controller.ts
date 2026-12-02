@@ -5,6 +5,8 @@ import type { JournalEntryFields } from "../models/JournalEntry";
 import { SideQuestPost } from "../models/SideQuestPost";
 import type { SideQuestPostFields } from "../models/SideQuestPost";
 import { isValidDayKey } from "../utility/dayKey";
+import { requestUserId, sealedPhotosOf } from "../utility/photoAssets";
+import type { StoredPayload } from "../utility/payload";
 
 const PHOTOS_PAGE_TARGET = 60;
 const BUCKET_FETCH_LIMIT = 40;
@@ -20,6 +22,9 @@ interface LibraryPhoto {
   // Where this photo lives, so the frontend can link back to "edit from here."
   sourceHref: string;
   sourceLabel: string;
+  // Present on encrypted journal photos. `url` then points at the encrypted thumbnail,
+  // which only the browser can decrypt.
+  sealed?: { recordId: string; payload: StoredPayload };
 }
 
 interface Bucket {
@@ -28,21 +33,32 @@ interface Bucket {
   photos: LibraryPhoto[];
 }
 
-function journalPhotoBucket(doc: HydratedDocument<JournalEntryFields>): Bucket {
+function journalPhotoBucket(doc: HydratedDocument<JournalEntryFields>, userId: string): Bucket {
   const date = doc.date;
-  return {
+
+  // Current photos: encrypted.
+  const sealed: LibraryPhoto[] = sealedPhotosOf(userId, doc.sealedPhotos).map((photo) => ({
+    id: photo.recordId,
+    url: photo.thumbUrl,
     date,
-    sourceId: String(doc._id),
-    photos: doc.photos.map((photo) => ({
-      id: String((photo as { _id?: unknown })._id ?? ""),
-      url: photo.url,
-      caption: photo.caption,
-      date,
-      source: "journal",
-      sourceHref: `/day/${date}`,
-      sourceLabel: "Journal",
-    })),
-  };
+    source: "journal",
+    sourceHref: `/day/${date}`,
+    sourceLabel: "Journal",
+    sealed: { recordId: photo.recordId, payload: photo.payload },
+  }));
+
+  // Old plaintext photos, if any still exist.
+  const legacy: LibraryPhoto[] = (doc.photos ?? []).map((photo) => ({
+    id: String((photo as { _id?: unknown })._id ?? ""),
+    url: photo.url,
+    caption: photo.caption,
+    date,
+    source: "journal",
+    sourceHref: `/day/${date}`,
+    sourceLabel: "Journal",
+  }));
+
+  return { date, sourceId: String(doc._id), photos: [...sealed, ...legacy] };
 }
 
 // After .populate("sideQuestId", "title"), the ref field holds the populated object
@@ -85,6 +101,8 @@ function sideQuestPhotoBucket(doc: PopulatedQuestPost): Bucket {
 // PHOTOS_PAGE_TARGET on a heavy photo day. Fine at personal-journal scale — if this
 // ever needs strict per-photo pagination, this is the place to change it.
 export async function listPhotoLibrary(req: Request, res: Response): Promise<void> {
+  const userId = requestUserId(req);
+
   const cursorParam = req.query.cursor;
   const cursor = typeof cursorParam === "string" && isValidDayKey(cursorParam) ? cursorParam : null;
 
@@ -94,12 +112,15 @@ export async function listPhotoLibrary(req: Request, res: Response): Promise<voi
 
   const dateFilter = cursor ? { date: { $lt: cursor } } : {};
   const hasPhotos = { "photos.0": { $exists: true } };
+  const hasJournalPhotos = {
+    $or: [{ "sealedPhotos.0": { $exists: true } }, { "photos.0": { $exists: true } }],
+  };
 
   const journalDocs =
     source === "side-quest"
       ? []
-      : await JournalEntry.find({ ...dateFilter, ...hasPhotos })
-          .select("date photos")
+      : await JournalEntry.find({ ...dateFilter, ...hasJournalPhotos })
+          .select("date photos sealedPhotos")
           .sort({ date: -1 })
           .limit(BUCKET_FETCH_LIMIT);
 
@@ -112,9 +133,10 @@ export async function listPhotoLibrary(req: Request, res: Response): Promise<voi
           .sort({ date: -1 })
           .limit(BUCKET_FETCH_LIMIT)) as unknown as PopulatedQuestPost[]);
 
-  const buckets = [...journalDocs.map(journalPhotoBucket), ...questPostDocs.map(sideQuestPhotoBucket)].sort(
-    (a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.sourceId < b.sourceId ? 1 : -1),
-  );
+  const buckets = [
+    ...journalDocs.map((doc) => journalPhotoBucket(doc, userId)),
+    ...questPostDocs.map(sideQuestPhotoBucket),
+  ].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.sourceId < b.sourceId ? 1 : -1));
 
   const exhausted = journalDocs.length < BUCKET_FETCH_LIMIT && questPostDocs.length < BUCKET_FETCH_LIMIT;
 

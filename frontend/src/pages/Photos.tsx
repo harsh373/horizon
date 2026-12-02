@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import EncryptedImage from "../components/EncryptedImage";
 import Lightbox from "../components/Lightbox";
+import { decodePhoto } from "../api/journalPhotos.api";
 import { fetchPhotoLibraryPage } from "../api/photoLibrary.api";
 import type { LibraryPhoto, PhotoSource } from "../api/photoLibrary.api";
 import type { DayKey } from "../config/dates";
@@ -23,31 +26,62 @@ function monthLabel(date: string): string {
   return `${MONTH_NAMES[Number(month) - 1] ?? ""} ${year}`;
 }
 
+function photoKey(photo: LibraryPhoto): string {
+  return photo.id + photo.date;
+}
+
+// Encrypted journal photos are checked and decoded here, in the browser.
+// One that can't be decrypted (or sits on the wrong day) is skipped, never shown broken.
+async function readablePhotos(page: LibraryPhoto[]): Promise<LibraryPhoto[]> {
+  const checked = await Promise.all(
+    page.map(async (photo): Promise<LibraryPhoto | null> => {
+      if (!photo.sealed) return photo;
+      const decoded = await decodePhoto(photo.date, {
+        recordId: photo.sealed.recordId,
+        payload: photo.sealed.payload,
+        thumbUrl: photo.url,
+        fullUrl: photo.url,
+      });
+      return decoded ? { ...photo, caption: decoded.caption || undefined } : null;
+    }),
+  );
+  return checked.filter((photo): photo is LibraryPhoto => photo !== null);
+}
+
 export default function Photos() {
+  const navigate = useNavigate();
   const [filter, setFilter] = useState<FilterValue>("all");
   const [photos, setPhotos] = useState<LibraryPhoto[]>([]);
   const [cursor, setCursor] = useState<DayKey | null>(null);
   const [state, setState] = useState<LoadState>("idle");
-  const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const [activeKey, setActiveKey] = useState<string | null>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
   const loadingRef = useRef(false);
+  const requestRef = useRef(0);
 
   const loadMore = useCallback(
     (reset = false) => {
-      if (loadingRef.current) return;
+      // A reset (filter change) always goes through and supersedes whatever is in flight.
+      if (loadingRef.current && !reset) return;
       if (!reset && state === "done") return;
+
+      const requestId = ++requestRef.current;
       loadingRef.current = true;
       setState("loading");
 
       fetchPhotoLibraryPage(reset ? null : cursor, filter === "all" ? undefined : filter)
-        .then(({ photos: page, nextCursor }) => {
-          setPhotos((current) => (reset ? page : [...current, ...page]));
+        .then(async ({ photos: page, nextCursor }) => {
+          const ready = await readablePhotos(page);
+          if (requestId !== requestRef.current) return;
+          setPhotos((current) => (reset ? ready : [...current, ...ready]));
           setCursor(nextCursor);
           setState(nextCursor ? "idle" : "done");
         })
-        .catch(() => setState("error"))
+        .catch(() => {
+          if (requestId === requestRef.current) setState("error");
+        })
         .finally(() => {
-          loadingRef.current = false;
+          if (requestId === requestRef.current) loadingRef.current = false;
         });
     },
     [cursor, state, filter],
@@ -73,20 +107,31 @@ export default function Photos() {
   }, [loadMore]);
 
   const months = useMemo(() => {
-    const groups: { label: string; items: { photo: LibraryPhoto; index: number }[] }[] = [];
-    photos.forEach((photo, index) => {
+    const groups: { label: string; items: LibraryPhoto[] }[] = [];
+    photos.forEach((photo) => {
       const label = monthLabel(photo.date);
-      const last = groups.at(-1);
+      const last = groups[groups.length - 1];
       if (last && last.label === label) {
-        last.items.push({ photo, index });
+        last.items.push(photo);
       } else {
-        groups.push({ label, items: [{ photo, index }] });
+        groups.push({ label, items: [photo] });
       }
     });
     return groups;
   }, [photos]);
 
-  const activePhoto = activeIndex !== null ? (photos[activeIndex] ?? null) : null;
+  // The lightbox only shows plain photos (side quests). Journal photos are encrypted,
+  // so tapping one opens its journal day instead.
+  const viewable = useMemo(() => photos.filter((photo) => !photo.sealed), [photos]);
+  const activeIndex = activeKey !== null ? viewable.findIndex((photo) => photoKey(photo) === activeKey) : -1;
+  const activePhoto = viewable[activeIndex] ?? null;
+  const prevPhoto = activeIndex > 0 ? viewable[activeIndex - 1] : undefined;
+  const nextPhoto = activeIndex >= 0 ? viewable[activeIndex + 1] : undefined;
+
+  function open(photo: LibraryPhoto) {
+    if (photo.sealed) navigate(photo.sourceHref);
+    else setActiveKey(photoKey(photo));
+  }
 
   return (
     <div className="mx-auto w-full max-w-[1100px] px-5 pb-24 pt-6 sm:px-8 lg:px-12 lg:pt-12">
@@ -118,19 +163,29 @@ export default function Photos() {
           <div key={group.label}>
             <h2 className="mb-3 text-[17px] font-semibold tracking-tight">{group.label}</h2>
             <div className="grid grid-cols-3 gap-1 sm:grid-cols-4 lg:grid-cols-5">
-              {group.items.map(({ photo, index }) => (
+              {group.items.map((photo) => (
                 <button
-                  key={photo.id + photo.date}
+                  key={photoKey(photo)}
                   type="button"
-                  onClick={() => setActiveIndex(index)}
+                  onClick={() => open(photo)}
                   className="aspect-square overflow-hidden rounded-[8px] bg-surface transition-opacity duration-150 hover:opacity-90"
                 >
-                  <img
-                    src={photo.url}
-                    alt={photo.caption ?? ""}
-                    className="h-full w-full object-cover"
-                    loading="lazy"
-                  />
+                  {photo.sealed ? (
+                    <EncryptedImage
+                      kind="photo-thumb"
+                      recordId={photo.sealed.recordId}
+                      url={photo.url}
+                      alt={photo.caption ?? ""}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <img
+                      src={photo.url}
+                      alt={photo.caption ?? ""}
+                      className="h-full w-full object-cover"
+                      loading="lazy"
+                    />
+                  )}
                 </button>
               ))}
             </div>
@@ -153,13 +208,9 @@ export default function Photos() {
       {activePhoto && (
         <Lightbox
           photo={activePhoto}
-          onClose={() => setActiveIndex(null)}
-          onPrev={activeIndex !== null && activeIndex > 0 ? () => setActiveIndex(activeIndex - 1) : undefined}
-          onNext={
-            activeIndex !== null && activeIndex < photos.length - 1
-              ? () => setActiveIndex(activeIndex + 1)
-              : undefined
-          }
+          onClose={() => setActiveKey(null)}
+          onPrev={prevPhoto ? () => setActiveKey(photoKey(prevPhoto)) : undefined}
+          onNext={nextPhoto ? () => setActiveKey(photoKey(nextPhoto)) : undefined}
         />
       )}
     </div>

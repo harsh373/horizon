@@ -26,7 +26,7 @@ export interface NavEntry {
 
 export const NAV: NavEntry[] = [
   { label: "Journal", to: "/", icon: BookOpen, primary: true, barOrder: 1 },
-  { label: "ElseWhere", to: "/map-room", icon: MapIcon, primary: true, barOrder: 5 },
+  { label: "Quotes", to: "/map-room", icon: MapIcon, primary: true, barOrder: 5 },
   { label: "Weekly", to: "/weekly", icon: ListChecks },
   { label: "Tracks", to: "/tracks", icon: CalendarCheck, primary: true, barOrder: 2 },
   { label: "Thoughts", to: "/thoughts", icon: Feather, primary: true, barOrder: 3 },
@@ -45,4 +45,4 @@ export const SECONDARY_NAV: NavEntry[] = NAV.filter((n) => !n.primary);
 export function isActive(to: string, pathname: string): boolean {
   if (to === "/") return pathname === "/" || pathname.startsWith("/day/");
   return pathname === to || pathname.startsWith(to + "/");
-}
+} 

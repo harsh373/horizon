@@ -1,9 +1,10 @@
 import { ArrowLeft, ChevronLeft, ChevronRight, Pencil, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import {
   createLog,
+  createTrack,
   deleteLog,
   deleteTrack,
   fetchLogs,
@@ -33,6 +34,19 @@ interface MetaDraft {
   icon: TrackIconKey;
   status: TrackStatus;
 }
+
+// "/tracks/new" is the editor for a track that does not exist yet. Nothing is saved until Done.
+const NEW_TRACK_ID = "new";
+const BLANK_TRACK: Track = {
+  id: "",
+  title: "",
+  subtitle: "",
+  icon: "target",
+  unit: "",
+  status: "active",
+  createdAt: "",
+  updatedAt: "",
+};
 
 function toDraft(track: Track): MetaDraft {
   return {
@@ -104,11 +118,13 @@ export default function TrackDetail() {
   const navigate = useNavigate();
   const location = useLocation();
   const startInEditMode = (location.state as { editing?: boolean } | null)?.editing === true;
+  const isNew = id === NEW_TRACK_ID;
 
   const [loadState, setLoadState] = useState<LoadState>("loading");
   const [track, setTrack] = useState<Track | null>(null);
   const [draft, setDraft] = useState<MetaDraft | null>(null);
   const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [view, setView] = useState(todayMonth);
   const [logs, setLogs] = useState<TrackLog[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -124,6 +140,17 @@ export default function TrackDetail() {
 
   useEffect(() => {
     if (!id) return;
+
+    if (isNew) {
+      // A track that doesn't exist yet: a blank local form, no request to the server.
+      setTrack(BLANK_TRACK);
+      setDraft(toDraft(BLANK_TRACK));
+      setEditing(true);
+      setError(null);
+      setLoadState("ready");
+      return;
+    }
+
     setLoadState("loading");
     fetchTrack(id)
       .then((loaded) => {
@@ -136,16 +163,16 @@ export default function TrackDetail() {
         const status = (err as { response?: { status?: number } })?.response?.status;
         setLoadState(status === 404 ? "not-found" : "error");
       });
-  }, [id, startInEditMode]);
+  }, [id, isNew, startInEditMode]);
 
   const loadLogs = useCallback(async () => {
-    if (!id) return;
+    if (!id || isNew) return;
     try {
       setLogs(await fetchLogs(id, toMonthKey(view.year, view.month)));
     } catch {
       setError("Couldn't load the log.");
     }
-  }, [id, view]);
+  }, [id, isNew, view]);
 
   useEffect(() => {
     void loadLogs();
@@ -153,7 +180,7 @@ export default function TrackDetail() {
 
   // Today's status and the streak, independent of which month is on screen.
   const refreshStatus = useCallback(async () => {
-    if (!id) return;
+    if (!id || isNew) return;
     try {
       const result = await loadStreak(id, today);
       setDoneToday(result.done);
@@ -161,11 +188,25 @@ export default function TrackDetail() {
     } catch {
       // Keep the current values; the main log load reports errors.
     }
-  }, [id, today]);
+  }, [id, isNew, today]);
 
   useEffect(() => {
     void refreshStatus();
   }, [refreshStatus]);
+
+  // Escape closes the editor the same way Cancel does (always calls the latest version of cancelEditing).
+  const cancelRef = useRef<() => void>(() => undefined);
+  useEffect(() => {
+    cancelRef.current = cancelEditing;
+  });
+  useEffect(() => {
+    if (!editing) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") cancelRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [editing]);
 
   const loggedDays = useMemo(() => new Set(logs.map((log) => log.date)), [logs]);
   const monthTotal = useMemo(() => logs.reduce((sum, log) => sum + (log.amount ?? 0), 0), [logs]);
@@ -185,9 +226,30 @@ export default function TrackDetail() {
   }
 
   async function finishEditing() {
-    if (!id || !track || !draft) return;
+    if (!id || !track || !draft || saving) return;
     if (draft.title.trim() === "") {
       setError("A track needs a title.");
+      return;
+    }
+
+    // A brand-new track is created now, in one request, with the values from the form.
+    if (isNew) {
+      setSaving(true);
+      try {
+        const created = await createTrack({
+          title: draft.title,
+          subtitle: draft.subtitle,
+          icon: draft.icon,
+          unit: draft.unit,
+          status: draft.status,
+        });
+        setError(null);
+        navigate(`/tracks/${created.id}`, { replace: true });
+      } catch {
+        setError("Couldn't save your track.");
+      } finally {
+        setSaving(false);
+      }
       return;
     }
 
@@ -212,6 +274,11 @@ export default function TrackDetail() {
   }
 
   function cancelEditing() {
+    // Nothing was ever saved for a new track, so cancelling just goes back to the list.
+    if (isNew) {
+      navigate("/tracks");
+      return;
+    }
     if (track) setDraft(toDraft(track));
     setError(null);
     setEditing(false);
@@ -305,6 +372,8 @@ export default function TrackDetail() {
   const shownIcon = editing ? draft.icon : track.icon;
   const days = loggedDays.size;
   const todayLabel = longDayLabel(today);
+  // Done stays off until there is a name to save.
+  const doneDisabled = editing && (draft.title.trim() === "" || saving);
 
   return (
     <div className="relative mx-auto w-full max-w-[820px] px-5 pb-24 sm:px-8 lg:px-12">
@@ -325,14 +394,16 @@ export default function TrackDetail() {
         <div className="flex items-center gap-2">
           {editing && (
             <>
-              <button
-                type="button"
-                onClick={() => void handleDeleteTrack()}
-                className="flex h-9 items-center gap-1.5 rounded-control px-3 text-[13px] text-alert transition-colors hover:bg-hover lg:h-8"
-              >
-                <Trash2 size={13} strokeWidth={1.75} />
-                Delete
-              </button>
+              {!isNew && (
+                <button
+                  type="button"
+                  onClick={() => void handleDeleteTrack()}
+                  className="flex h-9 items-center gap-1.5 rounded-control px-3 text-[13px] text-alert transition-colors hover:bg-hover lg:h-8"
+                >
+                  <Trash2 size={13} strokeWidth={1.75} />
+                  Delete
+                </button>
+              )}
               <button
                 type="button"
                 onClick={cancelEditing}
@@ -344,10 +415,11 @@ export default function TrackDetail() {
           )}
           <button
             type="button"
+            disabled={doneDisabled}
             onClick={() => (editing ? void finishEditing() : setEditing(true))}
             className={
               editing
-                ? "h-9 rounded-control bg-text px-4 text-[13px] font-medium text-bg transition-opacity duration-150 hover:opacity-85 lg:h-8"
+                ? "h-9 rounded-control bg-text px-4 text-[13px] font-medium text-bg transition-opacity duration-150 hover:opacity-85 disabled:pointer-events-none disabled:opacity-40 lg:h-8"
                 : "flex h-9 items-center gap-1.5 rounded-control border border-border px-3 text-[13px] font-medium text-text transition-colors duration-150 hover:bg-hover lg:h-8"
             }
           >
@@ -375,6 +447,12 @@ export default function TrackDetail() {
             autoFocus
             onFocus={(event) => event.target.select()}
             onChange={(event) => updateDraft({ title: event.target.value })}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                void finishEditing();
+              }
+            }}
             className={metaField + " type-display mt-6"}
           />
         ) : (
@@ -465,58 +543,61 @@ export default function TrackDetail() {
         </div>
       )}
 
-      <section
-        className="track-rise rounded-[24px] bg-surface p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_1px_2px_rgba(0,0,0,0.08),0_18px_40px_-18px_rgba(0,0,0,0.35)] ring-1 ring-border/60 sm:p-8"
-        style={{ "--i": 2 } as CSSProperties}
-      >
-        <div className="flex items-end justify-between gap-4">
-          <div>
-            <h2 className="text-[26px] leading-none tracking-tight sm:text-[30px]">
-              <span className="font-semibold">{formatMonthName(view.month)}</span>{" "}
-              <span className="text-secondary">{view.year}</span>
-            </h2>
-            <p className="mt-2 text-[13px] text-secondary">
-              {days === 0 ? "Nothing logged" : `${days} ${days === 1 ? "day" : "days"}`}
-              {track.unit && monthTotal > 0 ? ` · ${formatAmount(monthTotal, track.unit)}` : ""}
-            </p>
+      {/* A track that doesn't exist yet has nothing to log, so the calendar waits until it is saved. */}
+      {!isNew && (
+        <section
+          className="track-rise rounded-[24px] bg-surface p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_1px_2px_rgba(0,0,0,0.08),0_18px_40px_-18px_rgba(0,0,0,0.35)] ring-1 ring-border/60 sm:p-8"
+          style={{ "--i": 2 } as CSSProperties}
+        >
+          <div className="flex items-end justify-between gap-4">
+            <div>
+              <h2 className="text-[26px] leading-none tracking-tight sm:text-[30px]">
+                <span className="font-semibold">{formatMonthName(view.month)}</span>{" "}
+                <span className="text-secondary">{view.year}</span>
+              </h2>
+              <p className="mt-2 text-[13px] text-secondary">
+                {days === 0 ? "Nothing logged" : `${days} ${days === 1 ? "day" : "days"}`}
+                {track.unit && monthTotal > 0 ? ` · ${formatAmount(monthTotal, track.unit)}` : ""}
+              </p>
+            </div>
+            <div className="flex items-center gap-0.5">
+              <button
+                type="button"
+                aria-label="Previous month"
+                onClick={() => goToMonth(-1)}
+                className="flex h-9 w-9 items-center justify-center rounded-full text-secondary transition-colors hover:bg-hover hover:text-text active:bg-selected"
+              >
+                <ChevronLeft size={17} strokeWidth={2} />
+              </button>
+              <button
+                type="button"
+                aria-label="Next month"
+                onClick={() => goToMonth(1)}
+                className="flex h-9 w-9 items-center justify-center rounded-full text-secondary transition-colors hover:bg-hover hover:text-text active:bg-selected"
+              >
+                <ChevronRight size={17} strokeWidth={2} />
+              </button>
+            </div>
           </div>
-          <div className="flex items-center gap-0.5">
-            <button
-              type="button"
-              aria-label="Previous month"
-              onClick={() => goToMonth(-1)}
-              className="flex h-9 w-9 items-center justify-center rounded-full text-secondary transition-colors hover:bg-hover hover:text-text active:bg-selected"
-            >
-              <ChevronLeft size={17} strokeWidth={2} />
-            </button>
-            <button
-              type="button"
-              aria-label="Next month"
-              onClick={() => goToMonth(1)}
-              className="flex h-9 w-9 items-center justify-center rounded-full text-secondary transition-colors hover:bg-hover hover:text-text active:bg-selected"
-            >
-              <ChevronRight size={17} strokeWidth={2} />
-            </button>
-          </div>
-        </div>
 
-        <div className="mt-7 grid gap-6 lg:grid-cols-[minmax(0,1fr)_9rem] lg:gap-8">
-          <TrackStreak count={streak} doneToday={doneToday} className="lg:order-2" />
-          <div className="lg:order-1">
-            <TrackCalendar
-              year={view.year}
-              month={view.month}
-              loggedDays={loggedDays}
-              today={today}
-              selectedDay={selectedDay}
-              onSelectDay={setSelectedDay}
-              direction={direction}
-            />
+          <div className="mt-7 grid gap-6 lg:grid-cols-[minmax(0,1fr)_9rem] lg:gap-8">
+            <TrackStreak count={streak} doneToday={doneToday} className="lg:order-2" />
+            <div className="lg:order-1">
+              <TrackCalendar
+                year={view.year}
+                month={view.month}
+                loggedDays={loggedDays}
+                today={today}
+                selectedDay={selectedDay}
+                onSelectDay={setSelectedDay}
+                direction={direction}
+              />
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
-      {!selectedDay && (
+      {!isNew && !selectedDay && (
         <p className="mt-4 text-center text-[12px] text-tertiary">Tap a day to see or add its log.</p>
       )}
 

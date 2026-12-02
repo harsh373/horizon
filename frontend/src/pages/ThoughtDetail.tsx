@@ -198,6 +198,12 @@ export default function ThoughtDetail() {
   // --- actions -------------------------------------------------------------------------------
   async function finishEditing() {
     if (busy) return;
+    // A brand-new thought goes straight to the sky after Done, so its star is the first thing you see.
+    // (leave() saves, discards the thought if it is empty, then opens the Thoughts page.)
+    if (fresh) {
+      await leave();
+      return;
+    }
     window.clearTimeout(timerRef.current);
     const ok = await saveNow();
     if (!ok) {
