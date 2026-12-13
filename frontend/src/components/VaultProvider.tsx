@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { ReactNode } from "react";
 import { fetchVault } from "../api/vault.api";
 import { forgetDeviceKeys, loadDeviceKey, rememberDeviceKey } from "../crypto/deviceKey";
+import { unlockWithPassphrase } from "../crypto/vaultCrypto";
 import type { EncryptedPayload, VaultRecord } from "../crypto/vaultCrypto";
 import { clearVaultSession, decryptRecord, encryptRecord, setVaultSession } from "../crypto/vaultSession";
 import VaultSetup from "./VaultSetup";
@@ -20,6 +21,9 @@ interface VaultContextValue {
   decryptRecord: <T>(kind: string, recordId: string, payload: EncryptedPayload) => Promise<T>;
   record: VaultRecord | null;
   revision: number;
+  lockOnClose: boolean;
+  enableLockOnClose: (password: string) => Promise<void>;
+  disableLockOnClose: () => Promise<void>;
   // Called after setup or an unlock, to switch the session over.
   completePrivate: (key: CryptoKey, record: VaultRecord, revision: number, remember: boolean) => Promise<void>;
   forgetDevice: () => Promise<void>;
@@ -29,16 +33,42 @@ interface VaultContextValue {
 
 const VaultContext = createContext<VaultContextValue | null>(null);
 
+function lockPrefKey(userId: string): string {
+  return `horizon:lock-on-close:${userId}`;
+}
+
+function readLockOnClose(userId: string): boolean {
+  try {
+    return localStorage.getItem(lockPrefKey(userId)) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeLockOnClose(userId: string, enabled: boolean): void {
+  try {
+    if (enabled) localStorage.setItem(lockPrefKey(userId), "1");
+    else localStorage.removeItem(lockPrefKey(userId));
+  } catch {
+    // ignore storage failures
+  }
+}
+
 export function VaultProvider({ children }: { children: ReactNode }) {
   const { userId } = useClerkAuth();
   const [state, setState] = useState<VaultState>({ phase: "loading" });
+  const [lockOnClose, setLockOnClose] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const keyVersionRef = useRef(1);
+  const activeKeyRef = useRef<CryptoKey | null>(null);
 
   useEffect(() => {
     if (!userId) return;
     let cancelled = false;
     setState({ phase: "loading" });
+
+    const requireUnlock = readLockOnClose(userId);
+    setLockOnClose(requireUnlock);
 
     async function open(uid: string): Promise<void> {
       const info = await fetchVault();
@@ -52,9 +82,17 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         return;
       }
 
+      if (requireUnlock) {
+        await forgetDeviceKeys();
+        if (cancelled) return;
+        setState({ phase: "locked", record: info.record, revision: info.revision });
+        return;
+      }
+
       const remembered = await loadDeviceKey(uid, info.keyVersion);
       if (cancelled) return;
       if (remembered) {
+        activeKeyRef.current = remembered;
         setVaultSession(remembered, uid);
         setState({ phase: "ready", record: info.record, revision: info.revision });
       } else {
@@ -68,6 +106,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 
     return () => {
       cancelled = true;
+      activeKeyRef.current = null;
       clearVaultSession();
     };
   }, [attempt, userId]);
@@ -75,12 +114,38 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   const completePrivate = useCallback(
     async (key: CryptoKey, record: VaultRecord, revision: number, remember: boolean) => {
       if (!userId) return;
+      activeKeyRef.current = key;
       setVaultSession(key, userId);
-      if (remember) await rememberDeviceKey(userId, keyVersionRef.current, key);
+      if (remember && !readLockOnClose(userId)) {
+        await rememberDeviceKey(userId, keyVersionRef.current, key);
+      } else {
+        await forgetDeviceKeys();
+      }
       setState({ phase: "ready", record, revision });
     },
     [userId],
   );
+
+  const enableLockOnClose = useCallback(
+    async (password: string) => {
+      if (!userId || state.phase !== "ready") return;
+      // Confirm the user actually knows their password before wiping the saved device key.
+      await unlockWithPassphrase(state.record, password);
+      await forgetDeviceKeys();
+      writeLockOnClose(userId, true);
+      setLockOnClose(true);
+    },
+    [userId, state],
+  );
+
+  const disableLockOnClose = useCallback(async () => {
+    if (!userId) return;
+    writeLockOnClose(userId, false);
+    setLockOnClose(false);
+    if (activeKeyRef.current) {
+      await rememberDeviceKey(userId, keyVersionRef.current, activeKeyRef.current);
+    }
+  }, [userId]);
 
   const forgetDevice = useCallback(() => forgetDeviceKeys(), []);
 
@@ -92,8 +157,19 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   const revision = state.phase === "ready" ? state.revision : 0;
 
   const value = useMemo<VaultContextValue>(
-    () => ({ encryptRecord, decryptRecord, record, revision, completePrivate, forgetDevice, updateRecord }),
-    [record, revision, completePrivate, forgetDevice, updateRecord],
+    () => ({
+      encryptRecord,
+      decryptRecord,
+      record,
+      revision,
+      lockOnClose,
+      enableLockOnClose,
+      disableLockOnClose,
+      completePrivate,
+      forgetDevice,
+      updateRecord,
+    }),
+    [record, revision, lockOnClose, enableLockOnClose, disableLockOnClose, completePrivate, forgetDevice, updateRecord],
   );
 
   if (state.phase === "loading") return null;
@@ -103,7 +179,14 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   }
 
   if (state.phase === "locked") {
-    return <VaultUnlock record={state.record} revision={state.revision} onUnlocked={completePrivate} />;
+    return (
+      <VaultUnlock
+        record={state.record}
+        revision={state.revision}
+        lockOnClose={lockOnClose}
+        onUnlocked={completePrivate}
+      />
+    );
   }
 
   if (state.phase === "error") {
