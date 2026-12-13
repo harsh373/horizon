@@ -37,6 +37,10 @@ function lockPrefKey(userId: string): string {
   return `horizon:lock-on-close:${userId}`;
 }
 
+function tabUnlockedKey(userId: string): string {
+  return `horizon:tab-unlocked:${userId}`;
+}
+
 function readLockOnClose(userId: string): boolean {
   try {
     return localStorage.getItem(lockPrefKey(userId)) === "1";
@@ -49,6 +53,30 @@ function writeLockOnClose(userId: string, enabled: boolean): void {
   try {
     if (enabled) localStorage.setItem(lockPrefKey(userId), "1");
     else localStorage.removeItem(lockPrefKey(userId));
+  } catch {
+    // ignore storage failures
+  }
+}
+
+function isTabUnlocked(userId: string): boolean {
+  try {
+    return sessionStorage.getItem(tabUnlockedKey(userId)) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function markTabUnlocked(userId: string): void {
+  try {
+    sessionStorage.setItem(tabUnlockedKey(userId), "1");
+  } catch {
+    // ignore storage failures
+  }
+}
+
+function clearTabUnlocked(userId: string): void {
+  try {
+    sessionStorage.removeItem(tabUnlockedKey(userId));
   } catch {
     // ignore storage failures
   }
@@ -82,7 +110,9 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      if (requireUnlock) {
+      // If "Lock when closed" is enabled and this is a brand-new tab/app launch (no sessionStorage flag),
+      // wipe any leftover device key and require a fresh unlock. Reloads in the same tab keep the flag.
+      if (requireUnlock && !isTabUnlocked(uid)) {
         await forgetDeviceKeys();
         if (cancelled) return;
         setState({ phase: "locked", record: info.record, revision: info.revision });
@@ -114,13 +144,20 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   const completePrivate = useCallback(
     async (key: CryptoKey, record: VaultRecord, revision: number, remember: boolean) => {
       if (!userId) return;
+      const lockEnabled = readLockOnClose(userId);
       activeKeyRef.current = key;
       setVaultSession(key, userId);
-      if (remember && !readLockOnClose(userId)) {
+
+      if (lockEnabled) {
+        markTabUnlocked(userId);
+        await rememberDeviceKey(userId, keyVersionRef.current, key);
+      } else if (remember) {
         await rememberDeviceKey(userId, keyVersionRef.current, key);
       } else {
+        clearTabUnlocked(userId);
         await forgetDeviceKeys();
       }
+
       setState({ phase: "ready", record, revision });
     },
     [userId],
@@ -129,10 +166,12 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   const enableLockOnClose = useCallback(
     async (password: string) => {
       if (!userId || state.phase !== "ready") return;
-      // Confirm the user actually knows their password before wiping the saved device key.
-      await unlockWithPassphrase(state.record, password);
-      await forgetDeviceKeys();
+      // Confirm the user actually knows their password before enabling lock-on-close.
+      const key = await unlockWithPassphrase(state.record, password);
+      activeKeyRef.current = key;
       writeLockOnClose(userId, true);
+      markTabUnlocked(userId);
+      await rememberDeviceKey(userId, keyVersionRef.current, key);
       setLockOnClose(true);
     },
     [userId, state],
@@ -141,13 +180,17 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   const disableLockOnClose = useCallback(async () => {
     if (!userId) return;
     writeLockOnClose(userId, false);
+    clearTabUnlocked(userId);
     setLockOnClose(false);
     if (activeKeyRef.current) {
       await rememberDeviceKey(userId, keyVersionRef.current, activeKeyRef.current);
     }
   }, [userId]);
 
-  const forgetDevice = useCallback(() => forgetDeviceKeys(), []);
+  const forgetDevice = useCallback(async () => {
+    if (userId) clearTabUnlocked(userId);
+    await forgetDeviceKeys();
+  }, [userId]);
 
   const updateRecord = useCallback((record: VaultRecord, revision: number) => {
     setState((prev) => (prev.phase === "ready" ? { ...prev, record, revision } : prev));
