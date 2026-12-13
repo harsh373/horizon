@@ -1,7 +1,7 @@
-const FULL_MAX = 2000;
+const FULL_MAX = 1920;
 const THUMB_MAX = 640;
-const FULL_QUALITY = 0.85;
-const THUMB_QUALITY = 0.78;
+const FULL_QUALITY = 0.80;
+const THUMB_QUALITY = 0.75;
 const MAX_INPUT_BYTES = 30 * 1024 * 1024;
 
 export class PhotoError extends Error {}

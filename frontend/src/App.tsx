@@ -26,6 +26,7 @@ import ThoughtDetail from "./pages/ThoughtDetail";
 import Thoughts from "./pages/Thoughts";
 import Privacy from "./pages/Privacy";
 import Settings from "./pages/Settings";
+import Migrate from "./pages/Migrate";
 
 // Same floating window the rest of the app lives in, so the lock screen matches.
 function GateFrame({ children }: { children: ReactNode }) {
@@ -64,6 +65,7 @@ function AppRoutes() {
               <Route path="day/:date" element={<Journal />} />
               <Route path="archive" element={<Archive />} />
               <Route path="weekly" element={<Weekly />} />
+              <Route path="migrate" element={<Migrate />} />
               <Route path="now" element={<Now />} />
               <Route path="now/archive" element={<NowArchive />} />
               <Route path="scenarios" element={<Placeholder title="Scenarios" />} />
