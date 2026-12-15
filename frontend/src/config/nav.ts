@@ -8,6 +8,7 @@ import {
   Orbit,
   Settings as SettingsIcon,
   ShieldCheck,
+  Sparkles,
   Star,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -26,12 +27,15 @@ export interface NavEntry {
 
 export const NAV: NavEntry[] = [
   { label: "Journal", to: "/", icon: BookOpen, primary: true, barOrder: 1 },
-  { label: "Quotes", to: "/map-room", icon: MapIcon, primary: true, barOrder: 5 },
+  // Not in the bottom bar any more: it lives in the phone drawer (SECONDARY_NAV).
+  { label: "Quotes", to: "/map-room", icon: MapIcon },
   { label: "Weekly", to: "/weekly", icon: ListChecks },
   { label: "Tracks", to: "/tracks", icon: CalendarCheck, primary: true, barOrder: 2 },
-  { label: "Thoughts", to: "/thoughts", icon: Feather, primary: true, barOrder: 3 },
+  { label: "Thoughts", to: "/thoughts", icon: Feather, primary: true, barOrder: 4 },
   { label: "Photos", to: "/photos", icon: PhotosIcon },
-  { label: "Observatory", to: "/observatory", icon: Star, primary: true, barOrder: 4, barIcon: Orbit },
+  { label: "Observatory", to: "/observatory", icon: Star, primary: true, barOrder: 5, barIcon: Orbit },
+  // Last of the journal destinations in the desktop sidebar. Sits right after Tracks in the phone bar.
+  { label: "Reflect", to: "/reflect", icon: Sparkles, primary: true, barOrder: 3 },
   { label: "Privacy", to: "/privacy", icon: ShieldCheck },
   { label: "Settings", to: "/settings", icon: SettingsIcon },
 ];
@@ -45,4 +49,4 @@ export const SECONDARY_NAV: NavEntry[] = NAV.filter((n) => !n.primary);
 export function isActive(to: string, pathname: string): boolean {
   if (to === "/") return pathname === "/" || pathname.startsWith("/day/");
   return pathname === to || pathname.startsWith(to + "/");
-} 
+}

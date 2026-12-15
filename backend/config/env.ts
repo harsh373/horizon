@@ -23,6 +23,8 @@ export interface Env {
   aiReasoningEffort: string;
   embeddingApiKey: string;
   embeddingUrl: string;
+  groqApiKey: string;
+  groqModel: string;
 }
 
 function parseNodeEnv(value: string | undefined): NodeEnv {
@@ -84,4 +86,7 @@ export const env: Env = {
     process.env.EMBEDDING_URL,
     "https://router.huggingface.co/hf-inference/models/BAAI/bge-small-en-v1.5/pipeline/feature-extraction",
   ),
+  // Reflect (hosted engine). Without a key, Reflect still works for people who bring their own.
+  groqApiKey: optionalValue(process.env.GROQ_API_KEY, ""),
+  groqModel: optionalValue(process.env.GROQ_MODEL, "llama-3.3-70b-versatile"),
 };

@@ -1,0 +1,651 @@
+/* Reflect: the Thoughts night sky with a reading surface on top.
+   Everything is scoped under .reflect and .r-*, so nothing leaks into the rest of the app. */
+
+.reflect {
+  --r-text: #f5f5f7;
+  --r-text-2: rgba(235, 235, 245, 0.64);
+  --r-text-3: rgba(235, 235, 245, 0.4);
+  --r-border: rgba(255, 255, 255, 0.12);
+  --r-glass: rgba(24, 25, 29, 0.62);
+  --r-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  /* Room kept clear at the bottom on phones for the floating bottom bar. */
+  --r-bottom: calc(var(--bottom-nav-space, 5.25rem) + env(safe-area-inset-bottom, 0px));
+
+  color: var(--r-text);
+  color-scheme: dark;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  isolation: isolate;
+}
+@media (min-width: 1024px) {
+  .reflect {
+    --r-bottom: 0px;
+  }
+}
+
+/* ---- the sky: the same slow drift and rare shooting star as Thoughts ------------------- */
+
+.r-sky {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  animation:
+    r-fade 1800ms ease backwards,
+    r-sky-drift 140s ease-in-out 1.8s infinite alternate;
+}
+.r-sky::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 150px;
+  height: 12px;
+  opacity: 0;
+  pointer-events: none;
+  transform-origin: 100% 50%;
+  background:
+    radial-gradient(circle at 100% 50%, rgba(255, 255, 255, 0.9) 0, rgba(190, 208, 255, 0.35) 3px, transparent 7px),
+    linear-gradient(90deg, transparent, rgba(210, 222, 255, 0.55)) center / 100% 1.5px no-repeat;
+  will-change: transform, opacity;
+  animation: r-shoot 23s linear 6s infinite;
+}
+
+/* ---- layout ----------------------------------------------------------------------------- */
+
+.r-scroll {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.r-wrap {
+  width: 100%;
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 1.25rem 1.25rem calc(var(--r-bottom) + 3rem);
+}
+@media (min-width: 640px) {
+  .r-wrap {
+    padding-left: 2rem;
+    padding-right: 2rem;
+  }
+}
+@media (min-width: 1024px) {
+  .r-wrap {
+    padding-top: 2.25rem;
+    padding-bottom: 4rem;
+  }
+}
+
+.r-in {
+  animation: r-rise 520ms var(--r-ease) both;
+  animation-delay: var(--d, 0ms);
+}
+
+.r-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.r-eyebrow {
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--r-text-3);
+}
+.r-title {
+  margin-top: 0.25rem;
+  font-size: clamp(1.75rem, 1.35rem + 1.6vw, 2.5rem);
+  line-height: 1.1;
+  font-weight: 700;
+  letter-spacing: -0.028em;
+}
+.r-sub {
+  margin-top: 0.5rem;
+  max-width: 30rem;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--r-text-2);
+}
+
+/* Which engine is active. A link, so it doubles as the way into Settings. */
+.r-engine {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 11px;
+  border: 1px solid var(--r-border);
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--r-text-2);
+  white-space: nowrap;
+  background: rgba(255, 255, 255, 0.04);
+  transition: background-color 150ms ease, color 150ms ease;
+}
+.r-engine:hover {
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--r-text);
+}
+.r-engine i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #8ee6a8;
+  box-shadow: 0 0 8px rgba(142, 230, 168, 0.7);
+}
+.r-engine.is-warn i {
+  background: #ffb454;
+  box-shadow: 0 0 8px rgba(255, 180, 84, 0.7);
+}
+
+/* ---- panels ---------------------------------------------------------------------------- */
+
+.r-glass {
+  border: 1px solid var(--r-border);
+  border-radius: 22px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0) 38%),
+    var(--r-glass);
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.16), 0 24px 60px rgba(0, 0, 0, 0.55);
+  -webkit-backdrop-filter: blur(26px) saturate(170%);
+  backdrop-filter: blur(26px) saturate(170%);
+}
+
+.r-seg {
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  padding: 3px;
+  border: 1px solid var(--r-border);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+}
+.r-seg button {
+  height: 32px;
+  padding: 0 20px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--r-text-2);
+  transition: background-color 180ms ease, color 180ms ease;
+}
+.r-seg button.is-on {
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--r-text);
+}
+
+.r-line {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--r-text-2);
+}
+.r-line strong {
+  color: var(--r-text);
+  font-weight: 600;
+}
+.r-link {
+  font-size: 12.5px;
+  color: var(--r-text-2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  transition: color 150ms ease;
+}
+.r-link:hover {
+  color: var(--r-text);
+}
+
+/* ---- picking days ---------------------------------------------------------------------- */
+
+.r-days {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.r-day {
+  display: grid;
+  grid-template-columns: 9px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  text-align: left;
+  transition: background-color 150ms ease, opacity 150ms ease;
+}
+.r-day:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+.r-day:disabled {
+  opacity: 0.38;
+  pointer-events: none;
+}
+.r-day-date {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+}
+.r-day-text {
+  display: block;
+  margin-top: 1px;
+  font-size: 12.5px;
+  color: var(--r-text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.r-day-count {
+  font-size: 12px;
+  color: var(--r-text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A star: dim when idle, lit when chosen or being worked on. */
+.r-node {
+  position: relative;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18);
+  transition: background-color 240ms ease, box-shadow 240ms ease;
+}
+.r-day.is-on .r-node,
+.r-step.is-done .r-node {
+  background: rgba(236, 241, 255, 0.95);
+  box-shadow: 0 0 8px 2px rgba(190, 208, 255, 0.4);
+}
+.r-step.is-active .r-node {
+  background: #fff;
+  box-shadow:
+    0 0 5px 1px rgba(190, 208, 255, 1),
+    0 0 16px 5px rgba(190, 208, 255, 0.6),
+    0 0 38px 12px rgba(190, 208, 255, 0.22);
+  animation:
+    r-ignite 900ms var(--r-ease) backwards,
+    r-twinkle 2.2s ease-in-out 0.9s infinite alternate;
+}
+/* The fine cross of light, like a real star. */
+.r-step.is-active .r-node::before,
+.r-step.is-active .r-node::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  pointer-events: none;
+}
+.r-step.is-active .r-node::before {
+  width: 26px;
+  height: 1px;
+  transform: translate(-50%, -50%);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.8), transparent);
+}
+.r-step.is-active .r-node::after {
+  width: 1px;
+  height: 26px;
+  transform: translate(-50%, -50%);
+  background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.8), transparent);
+}
+
+/* ---- the question, the note, the button ---------------------------------------------- */
+
+.r-field {
+  display: flex;
+  align-items: center;
+  height: 46px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.07);
+  transition: border-color 150ms ease;
+}
+.r-field:focus-within {
+  border-color: rgba(255, 255, 255, 0.28);
+}
+.r-field input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  color: var(--r-text);
+  font-size: 16px;
+  outline: none;
+}
+@media (min-width: 640px) {
+  .r-field input {
+    font-size: 14.5px;
+  }
+}
+.r-field input::placeholder {
+  color: var(--r-text-3);
+}
+
+.r-note summary {
+  cursor: pointer;
+  list-style: none;
+  font-size: 12.5px;
+  color: var(--r-text-3);
+  transition: color 150ms ease;
+}
+.r-note summary::-webkit-details-marker {
+  display: none;
+}
+.r-note summary:hover {
+  color: var(--r-text-2);
+}
+.r-note p {
+  margin-top: 8px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--r-text-2);
+}
+
+.r-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+}
+.r-meter {
+  font-size: 12px;
+  color: var(--r-text-3);
+  font-variant-numeric: tabular-nums;
+}
+.r-meter.is-warn {
+  color: #ffb454;
+}
+.r-meter.is-over {
+  color: #ff8a80;
+}
+
+.r-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--r-text);
+  background: rgba(255, 255, 255, 0.08);
+  transition: background-color 150ms ease, transform 150ms ease, opacity 150ms ease;
+}
+.r-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+.r-btn:active {
+  transform: scale(0.97);
+}
+.r-btn:disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+.r-btn--primary {
+  background: #f5f5f7;
+  color: #000;
+}
+.r-btn--primary:hover {
+  background: #fff;
+}
+
+.r-error {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #ff8a80;
+}
+
+/* ---- the four steps while it works ----------------------------------------------------- */
+
+.r-pipe {
+  margin-top: 10px;
+}
+.r-step {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 9px 0;
+  font-size: 14px;
+  color: var(--r-text-3);
+  transition: color 240ms ease;
+}
+.r-step.is-active {
+  color: var(--r-text);
+}
+.r-step.is-done {
+  color: var(--r-text-2);
+}
+/* The thread that joins one star to the next. */
+.r-step:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 27px;
+  bottom: -9px;
+  width: 1px;
+  background: rgba(255, 255, 255, 0.12);
+  transition: background-color 240ms ease;
+}
+.r-step.is-done:not(:last-child)::before {
+  background: rgba(190, 208, 255, 0.45);
+}
+
+.r-stack > * + * {
+  margin-top: 14px;
+}
+
+/* ---- keyframes ------------------------------------------------------------------------- */
+
+@keyframes r-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes r-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes r-ignite {
+  0% {
+    transform: scale(0.2);
+    filter: brightness(2.6);
+  }
+  45% {
+    transform: scale(2.2);
+    filter: brightness(2);
+  }
+  100% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+}
+@keyframes r-twinkle {
+  from {
+    opacity: 0.72;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes r-sky-drift {
+  from {
+    transform: scale(1.06) translate3d(-1.2%, -0.8%, 0);
+  }
+  to {
+    transform: scale(1.06) translate3d(1.2%, 0.8%, 0);
+  }
+}
+@keyframes r-shoot {
+  0%,
+  2% {
+    opacity: 0;
+    transform: translate3d(12vmin, 8vmin, 0) rotate(26.6deg) scaleX(0.5);
+  }
+  3% {
+    opacity: 1;
+    transform: translate3d(20vmin, 12vmin, 0) rotate(26.6deg) scaleX(0.7);
+  }
+  7% {
+    opacity: 0;
+    transform: translate3d(70vmin, 38vmin, 0) rotate(26.6deg) scaleX(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(70vmin, 38vmin, 0) rotate(26.6deg) scaleX(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .r-sky,
+  .r-in,
+  .r-step.is-active .r-node {
+    animation: none;
+  }
+  .r-sky::after {
+    display: none;
+  }
+}
+
+/* ---- the calendar: a fitted box, like the sidebar one ------------------------------------ */
+
+.r-cal {
+  width: fit-content;
+  max-width: 100%;
+  margin: 20px auto 0;
+  padding: 12px 14px;
+  border: 1px solid var(--r-border);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.r-cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 8px;
+}
+.r-cal-title {
+  font-size: 13px;
+  color: var(--r-text-3);
+}
+.r-cal-title b {
+  font-weight: 600;
+  color: var(--r-text);
+}
+.r-cal-navs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.r-cal-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  color: var(--r-text-2);
+  transition: background-color 150ms ease, color 150ms ease;
+}
+.r-cal-nav:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--r-text);
+}
+.r-cal-nav:disabled {
+  opacity: 0.25;
+  pointer-events: none;
+}
+
+/* Seven fixed columns: the grid is exactly as wide as its circles, never stretched. */
+.r-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 32px);
+  gap: 4px;
+  justify-content: center;
+}
+.r-cal-week {
+  margin-bottom: 2px;
+}
+.r-cal-week span {
+  text-align: center;
+  font-size: 10.5px;
+  line-height: 16px;
+  color: var(--r-text-3);
+}
+
+.r-cal-day {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--r-text-3);
+  opacity: 0.4; /* nothing written: fades into the sky */
+  transition: background-color 150ms ease, color 150ms ease, opacity 150ms ease;
+}
+/* A day you wrote on: a soft filled circle. */
+.r-cal-day.has {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--r-text);
+  font-weight: 500;
+}
+.r-cal-day.has:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.22);
+}
+.r-cal-day.is-today {
+  color: #ff6b5e;
+  box-shadow: inset 0 0 0 1px rgba(255, 107, 94, 0.55);
+  opacity: 1;
+}
+/* Picked: a solid light circle, dark number. */
+.r-cal-day.is-on {
+  opacity: 1;
+  background: #ececf0;
+  color: #111;
+  font-weight: 700;
+  box-shadow: none;
+}
+.r-cal-day:disabled {
+  pointer-events: none;
+}
+.r-cal-day.has:disabled:not(.is-on) {
+  opacity: 0.45; /* the 14-day limit is reached */
+}
+
+.r-cal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+  font-size: 11.5px;
+  color: var(--r-text-3);
+}
+.r-cal-foot strong {
+  color: var(--r-text);
+}
+.r-cal-foot .r-link {
+  font-size: 11.5px;
+}
+.r-cal-foot .r-link:disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+.r-cal-more {
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: var(--r-text-3);
+  text-align: center;
+}

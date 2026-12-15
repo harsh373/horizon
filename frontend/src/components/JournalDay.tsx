@@ -1,6 +1,6 @@
-import { MapPin, Pencil } from "lucide-react";
+import { MapPin, Pencil, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { fetchArchivePage, fetchEntry, saveEntry } from "../api/journal.api";
 import type { ArchiveEntry, EntryFields, JournalEntry, JournalPhoto } from "../api/journal.api";
 import { formatLongDate, formatWeekday, getJournalToday } from "../config/dates";
@@ -42,11 +42,17 @@ function toFields(entry: JournalEntry | null): EntryFields {
   };
 }
 
+// Reflect: only the two fields the editor shows count as writing. Photos alone never do (text only in v1).
+function hasWriting(fields: EntryFields): boolean {
+  return fields.whatIDidToday.trim().length > 0 || fields.dailySummary.trim().length > 0;
+}
+
 type LoadState = "loading" | "ready" | "error";
 type SaveState = "idle" | "saving" | "saved" | "error";
 
 export default function JournalDay({ day }: { day: DayKey }) {
   const { setDayMood } = useMoods();
+  const navigate = useNavigate(); // Reflect
   const isToday = day === getJournalToday();
 
   const [loadState, setLoadState] = useState<LoadState>("loading");
@@ -199,6 +205,7 @@ export default function JournalDay({ day }: { day: DayKey }) {
   const showEmptyState = ready && !hasEntry && !editing;
   const hasOneLiner = draft.whatIDidToday.trim().length > 0;
   const showRecent = !editing && recentDays.length > 0;
+  const canReflect = hasWriting(draft); // Reflect
   // The header row holds only the location. Show it while editing,
   // or when viewing an entry that actually has a location.
   const showLocationRow = ready && (editing || (hasEntry && draft.location.length > 0));
@@ -221,14 +228,28 @@ export default function JournalDay({ day }: { day: DayKey }) {
           ) : (
             ready &&
             hasEntry && (
-              <button
-                type="button"
-                onClick={() => setEditing(true)}
-                className="flex h-9 items-center gap-1.5 rounded-control border border-border px-3 text-[13px] font-medium text-text transition-colors duration-150 hover:bg-hover lg:h-8"
-              >
-                <Pencil size={13} strokeWidth={1.75} />
-                Edit
-              </button>
+              <>
+                {/* Reflect: quiet on purpose. Opens /reflect with this day selected. Disabled until there is writing. */}
+                <button
+                  type="button"
+                  onClick={() => navigate(`/reflect?date=${day}`, { state: { autoRun: true } })}
+                  disabled={!canReflect}
+                  aria-label="Reflect on this day"
+                  title={canReflect ? "Reflect on this day" : "Write something first"}
+                  className="flex h-9 items-center gap-1.5 rounded-control px-3 text-[13px] font-medium text-secondary transition-colors duration-150 hover:bg-hover hover:text-text disabled:pointer-events-none disabled:opacity-40 lg:h-8"
+                >
+                  <Sparkles size={13} strokeWidth={1.75} />
+                  Reflect
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditing(true)}
+                  className="flex h-9 items-center gap-1.5 rounded-control border border-border px-3 text-[13px] font-medium text-text transition-colors duration-150 hover:bg-hover lg:h-8"
+                >
+                  <Pencil size={13} strokeWidth={1.75} />
+                  Edit
+                </button>
+              </>
             )
           )}
         </div>

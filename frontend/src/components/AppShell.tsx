@@ -6,7 +6,7 @@ import Sidebar from "./Sidebar";
 
 // Pages that fill the whole window on phones and manage their own scrolling there.
 // On laptop (lg and up) they sit inside the shell like any other page.
-const FULL_BLEED_PATHS = ["/map-room","/circle","/now","/thoughts","/settings"];
+const FULL_BLEED_PATHS = ["/map-room","/circle","/now","/thoughts","/reflect","/reflect/all"];
 
 export default function AppShell() {
   const { pathname } = useLocation();
@@ -54,7 +54,7 @@ export default function AppShell() {
           <Sidebar />
         </aside>
 
-        {/* Mobile drawer: everything except the four destinations in the bottom bar. */}
+        {/* Mobile drawer: everything except the destinations in the bottom bar. */}
         <div
           className={"fixed inset-0 z-40 lg:hidden " + (drawerOpen ? "" : "pointer-events-none")}
           inert={!drawerOpen}

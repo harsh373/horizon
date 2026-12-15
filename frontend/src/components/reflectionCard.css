@@ -1,0 +1,292 @@
+/* The reflection card. It reads its colours from the --r-* values set on .reflect,
+   so it only belongs inside the Reflect page. Fallbacks are the same values. */
+
+.rc {
+  --rc-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  position: relative;
+  padding: 22px 22px 20px;
+  border: 1px solid var(--r-border, rgba(255, 255, 255, 0.12));
+  border-radius: 22px;
+  color: var(--r-text, #f5f5f7);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0) 36%),
+    var(--r-glass, rgba(24, 25, 29, 0.62));
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.16), 0 24px 60px rgba(0, 0, 0, 0.55);
+  -webkit-backdrop-filter: blur(26px) saturate(170%);
+  backdrop-filter: blur(26px) saturate(170%);
+  animation: rc-in 520ms var(--rc-ease) both;
+}
+.rc.is-collapsed {
+  padding-bottom: 16px;
+}
+
+.rc-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.rc-eyebrow {
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--r-text-3, rgba(235, 235, 245, 0.4));
+}
+.rc-badge {
+  margin-top: 6px;
+  display: inline-block;
+  padding: 3px 10px;
+  border: 1px solid var(--r-border, rgba(255, 255, 255, 0.12));
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--r-text-2, rgba(235, 235, 245, 0.64));
+  background: rgba(255, 255, 255, 0.04);
+}
+.rc-side {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 1px;
+}
+.rc-time {
+  font-size: 12px;
+  color: var(--r-text-3, rgba(235, 235, 245, 0.4));
+  white-space: nowrap;
+}
+.rc-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  color: var(--r-text-3, rgba(235, 235, 245, 0.4));
+  transition: background-color 150ms ease, color 150ms ease;
+}
+.rc-icon:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--r-text, #f5f5f7);
+}
+.rc-confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  color: var(--r-text-2, rgba(235, 235, 245, 0.64));
+}
+.rc-confirm button {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  color: var(--r-text-2, rgba(235, 235, 245, 0.64));
+  transition: background-color 150ms ease, color 150ms ease;
+}
+.rc-confirm button:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--r-text, #f5f5f7);
+}
+.rc-confirm .rc-danger {
+  color: #ff8a80;
+}
+
+/* Saved nowhere yet: said plainly, with the way to fix it. */
+.rc-unsaved {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin-top: 14px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  font-size: 12.5px;
+  color: #ffc98a;
+  background: rgba(255, 180, 84, 0.08);
+}
+.rc-unsaved span {
+  margin-right: auto;
+}
+.rc-unsaved button {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  color: #ffc98a;
+  transition: background-color 150ms ease;
+}
+.rc-unsaved button:hover:not(:disabled) {
+  background: rgba(255, 180, 84, 0.16);
+}
+.rc-unsaved button:disabled {
+  opacity: 0.5;
+}
+
+.rc-sec {
+  margin-top: 24px;
+  animation: rc-rise 560ms var(--rc-ease) both;
+  animation-delay: var(--d, 0ms);
+}
+.rc-label {
+  margin-bottom: 10px;
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--r-text-3, rgba(235, 235, 245, 0.4));
+}
+
+/* The question the writer asked, then the direct answer. */
+.rc-asked {
+  font-size: 14px;
+  line-height: 1.5;
+  font-style: italic;
+  color: var(--r-text-2, rgba(235, 235, 245, 0.64));
+}
+.rc-answer {
+  margin-top: 8px;
+  font-size: 15.5px;
+  line-height: 1.65;
+  white-space: pre-line;
+  color: var(--r-text, #f5f5f7);
+}
+/* The pattern: editorial prose, serif, a readable measure. */
+.rc-pattern {
+  font-family: var(--font-serif, "New York", ui-serif, Georgia, serif);
+  font-size: 1.1875rem;
+  line-height: 1.7;
+  letter-spacing: -0.003em;
+  text-wrap: pretty;
+  white-space: pre-line;
+  color: var(--r-text, #f5f5f7);
+}
+
+.rc-evidence {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.rc-evidence li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.rc-pill {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 10px;
+  border: 1px solid var(--r-border, rgba(255, 255, 255, 0.12));
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--r-text-2, rgba(235, 235, 245, 0.64));
+  background: rgba(255, 255, 255, 0.04);
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+.rc-pill:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: var(--r-text, #f5f5f7);
+}
+.rc-excerpt {
+  font-size: 14px;
+  line-height: 1.55;
+  color: rgba(245, 245, 247, 0.86);
+}
+
+/* The blind spot: set apart, warm, so it can't be skimmed past. */
+.rc-blind {
+  padding: 14px 16px;
+  border: 1px solid rgba(255, 157, 196, 0.2);
+  border-left: 2px solid rgba(255, 157, 196, 0.55);
+  border-radius: 14px;
+  background: rgba(255, 157, 196, 0.06);
+}
+.rc-blind p {
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--r-text, #f5f5f7);
+}
+
+.rc-questions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  counter-reset: rcq;
+}
+.rc-questions li {
+  display: flex;
+  gap: 12px;
+  counter-increment: rcq;
+  font-family: var(--font-serif, "New York", ui-serif, Georgia, serif);
+  font-size: 1.0625rem;
+  line-height: 1.55;
+  color: var(--r-text, #f5f5f7);
+}
+.rc-questions li::before {
+  content: counter(rcq);
+  flex-shrink: 0;
+  width: 1ch;
+  font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  font-size: 12px;
+  line-height: 1.9;
+  color: var(--r-text-3, rgba(235, 235, 245, 0.4));
+}
+
+.rc-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 22px;
+  font-size: 12px;
+  color: var(--r-text-3, rgba(235, 235, 245, 0.4));
+}
+.rc-foot button {
+  color: var(--r-text-2, rgba(235, 235, 245, 0.64));
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  transition: color 150ms ease;
+}
+.rc-foot button:hover {
+  color: var(--r-text, #f5f5f7);
+}
+
+/* Collapsed history item: two lines of the pattern, tap to open. */
+.rc-peek {
+  display: -webkit-box;
+  margin-top: 14px;
+  width: 100%;
+  overflow: hidden;
+  text-align: left;
+  font-family: var(--font-serif, "New York", ui-serif, Georgia, serif);
+  font-size: 1.0625rem;
+  line-height: 1.55;
+  color: var(--r-text-2, rgba(235, 235, 245, 0.64));
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  transition: color 150ms ease;
+}
+.rc-peek:hover {
+  color: var(--r-text, #f5f5f7);
+}
+
+@keyframes rc-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes rc-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rc,
+  .rc-sec {
+    animation: none;
+  }
+}

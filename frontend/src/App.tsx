@@ -27,6 +27,8 @@ import Thoughts from "./pages/Thoughts";
 import Privacy from "./pages/Privacy";
 import Settings from "./pages/Settings";
 import Migrate from "./pages/Migrate";
+import Reflect from "./pages/Reflect";
+import AllReflections from "./pages/AllReflections";
 
 // Same floating window the rest of the app lives in, so the lock screen matches.
 function GateFrame({ children }: { children: ReactNode }) {
@@ -81,6 +83,8 @@ function AppRoutes() {
               <Route path="/circle" element={<Circle />} />
               <Route path="privacy" element={<Privacy />} />
               <Route path="settings" element={<Settings />} />
+              <Route path="reflect" element={<Reflect />} />
+              <Route path="reflect/all" element={<AllReflections />} />
               <Route path="*" element={<Navigate to="/" replace />} />
 
               <Route path="thoughts" element={<Thoughts />} />

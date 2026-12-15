@@ -2,6 +2,7 @@ import { Lock } from "lucide-react";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { Link } from "react-router-dom";
+import AiSettingsSection from "../components/AiSettingsSection";
 import PrivateVaultActions from "../components/PrivateVaultActions";
 import { useVault } from "../components/VaultProvider";
 import { VaultError } from "../crypto/errors";
@@ -169,6 +170,8 @@ export default function Settings() {
           <PrivateVaultActions />
         </div>
       </section>
+
+      <AiSettingsSection />
 
       <p className="mt-6 text-[13px] text-tertiary">
         <Link to="/privacy" className="underline underline-offset-2 hover:text-secondary">

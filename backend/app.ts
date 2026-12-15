@@ -20,6 +20,8 @@ import quoteRoutes from "./routes/quote.routes";
 import circleRoutes from "./routes/circle.routes";
 import thoughtRoutes from "./routes/thought.routes";
 import vaultRoutes from "./routes/vault.routes";
+import reflectRoutes from "./routes/reflect.routes";
+import reflectionRoutes from "./routes/reflection.routes";
 
 const app = express();
 
@@ -62,6 +64,8 @@ app.use("/api/today", todayRoutes);
 app.use("/api/quotes", quoteRoutes);
 app.use("/api/now", nowRoutes);
 app.use("/api/thoughts", thoughtRoutes);
+app.use("/api/reflect", reflectRoutes);
+app.use("/api/reflections", reflectionRoutes);
 
 app.use(notFound);
 app.use(errorHandler);
