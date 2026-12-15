@@ -231,7 +231,6 @@ export default function Reflect() {
   const atCurrentMonth = view.year * 12 + view.month >= todayIndex;
 
   function chooseTab(next: Tab) {
-    if (next === "custom" && picked.size === 0) setPicked(new Set(weeklyDays.map((day) => day.date)));
     setTab(next);
   }
 
